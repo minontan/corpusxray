@@ -109,11 +109,12 @@ def main(argv=None):
         print("## verification (machine gate)")
         print("- chain from RFC%d: %s" % (verdict["start"], " -> ".join("RFC%d" % n for n in verdict["path"])))
         print("- expected current: %s" % ", ".join("RFC%d" % n for n in verdict["expected_current"]))
-        print("- RFCs named in the answer: %s" % (", ".join("RFC%d" % n for n in verdict["claimed"]) or "none"))
-        print("- **%s**" % ("PASS: the answer names the current RFC" if verdict["ok"] else "FAIL: the answer never names the current RFC"))
-        if verdict["stale_cited"]:
-            print("- note: also cites obsoleted %s (legitimate as history, not as 'current')"
-                  % ", ".join("RFC%d" % n for n in verdict["stale_cited"]))
+        print("- CURRENT line parsed as: %s" % (", ".join("RFC%d" % n for n in verdict["declared"]) if verdict["declared"] is not None else "none"))
+        print("- RFCs mentioned anywhere: %s" % (", ".join("RFC%d" % n for n in verdict["mentioned"]) or "none"))
+        print("- **%s** (%s)" % ("PASS: the CURRENT line matches the index" if verdict["ok"] else "FAIL", verdict["reason"]))
+        if verdict["stale_mentioned"]:
+            print("- note: also mentions obsoleted %s (legitimate as history, not as 'current')"
+                  % ", ".join("RFC%d" % n for n in verdict["stale_mentioned"]))
         return 0 if verdict["ok"] else 1
     return 0
 

@@ -3,8 +3,9 @@ from __future__ import annotations
 
 SYSTEM = (
     "You are a precise analyst of a document corpus. Answer ONLY from the documents. "
-    "When one document has been obsoleted or updated by another, say explicitly which "
-    "RFC is CURRENT and cite the RFC numbers you relied on."
+    "When one document has been obsoleted or updated by another, say which RFC is CURRENT. "
+    "End your answer with exactly one line of the form 'CURRENT: RFC <number>' "
+    "(comma-separate numbers only if several documents are current)."
 )
 
 
