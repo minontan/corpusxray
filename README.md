@@ -42,7 +42,8 @@ python -m corpusxray.cli ask "What is the current normative specification of HTT
     --topic HTTP --docs 15 --check 7234
 ```
 
-`SUBQ_API_KEY` is read from the environment or `~/.hermes/.env`; it is never
+`SUBQ_API_KEY` is read from the environment (or a `.env` file at the repo root);
+it is never
 printed. Corpora are fetched at runtime and cached under `data/` (git-ignored).
 
 ## Limits

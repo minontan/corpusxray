@@ -1,6 +1,7 @@
 """Minimal SubQ Savant client (OpenAI-compatible chat completions).
 
-The API key is read at call time from the environment or from ~/.hermes/.env.
+The API key is read at call time from SUBQ_API_KEY, or from a .env file in the
+working directory (or at the repository root, or the path in SUBQ_ENV_FILE).
 It is never printed, logged, returned or stored anywhere.
 """
 from __future__ import annotations
@@ -12,25 +13,37 @@ import urllib.request
 
 DEFAULT_BASE_URL = "https://api.subq.ai/v1"
 DEFAULT_MODEL = "subq-savant-latest"
-DEFAULT_ENV_FILE = os.path.expanduser("~/.hermes/.env")
+ENV_FILE_NAME = ".env"
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def load_key(name="SUBQ_API_KEY", env_file=DEFAULT_ENV_FILE):
+def env_candidates(env_file=None):
+    """Paths searched for the key when it is not in the environment."""
+    if env_file:
+        return [env_file]
+    if os.environ.get("SUBQ_ENV_FILE"):
+        return [os.environ["SUBQ_ENV_FILE"]]
+    return [os.path.join(os.getcwd(), ENV_FILE_NAME), os.path.join(_REPO_ROOT, ENV_FILE_NAME)]
+
+
+def load_key(name="SUBQ_API_KEY", env_file=None):
     """Return the key, or None. Never logs the value."""
     value = os.environ.get(name)
     if value:
         return value.strip()
-    try:
-        with open(env_file, "r") as handle:
-            for line in handle:
-                line = line.strip()
-                if line.startswith("#") or "=" not in line:
-                    continue
-                key, _, val = line.partition("=")
-                if key.strip() == name:
-                    return val.strip().strip('"').strip("'")
-    except OSError:
-        pass
+    for path in env_candidates(env_file):
+        try:
+            with open(path, "r") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if line.startswith("#") or "=" not in line:
+                        continue
+                    key, _, val = line.partition("=")
+                    if key.strip() == name:
+                        return val.strip().strip('"').strip("'")
+        except OSError:
+            continue
     return None
 
 
@@ -51,7 +64,7 @@ class SubqClient:
         """Send one request. Returns the assistant text."""
         if not self._key:
             raise RuntimeError(
-                "SUBQ_API_KEY not found in the environment or ~/.hermes/.env; "
+                "SUBQ_API_KEY not found in the environment or in .env; "
                 "set it or run with --mock"
             )
         payload = {"model": self.model, "messages": messages}

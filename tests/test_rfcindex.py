@@ -7,7 +7,7 @@ import pytest
 
 from corpusxray.rfcindex import RfcEntry, load_index
 
-INDEX = Path(__file__).resolve().parents[2] / "rfc-index.txt"
+INDEX = Path(__file__).resolve().parents[1] / "data" / "rfcs" / "rfc-index.txt"
 
 # Mirrors the real file's shape: a header, multi-line entries, wrapped
 # metadata, several RFC numbers in one group, a Not Issued entry, a title
