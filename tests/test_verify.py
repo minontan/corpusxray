@@ -51,10 +51,10 @@ class GateTests(unittest.TestCase):
         self.assertFalse(verdict["ok"])
 
     def test_parse_current_reads_only_that_line(self):
-        parser = getattr(verify_module, "parse_current", None)
-        self.assertIsNotNone(parser, "verify.parse_current is missing")
-        self.assertEqual(parser("blah RFC 9\nCURRENT: RFC 3, RFC 4"), [3, 4])
-        self.assertIsNone(parser("RFC 3"))
+        if not hasattr(verify_module, "parse_current"):
+            self.fail("verify.parse_current is missing")
+        self.assertEqual(verify_module.parse_current("blah RFC 9\nCURRENT: RFC 3, RFC 4"), [3, 4])
+        self.assertIsNone(verify_module.parse_current("RFC 3"))
 
 
 if __name__ == "__main__":
