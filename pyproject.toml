@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "corpusxray"
+version = "0.1.0"
+description = "Whole-corpus long-context questions with machine-verified answers"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "minontan" }]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+corpusxray = "corpusxray.cli:main"
+
+[tool.setuptools]
+packages = ["corpusxray"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
