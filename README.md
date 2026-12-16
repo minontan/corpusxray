@@ -86,5 +86,5 @@ over the corpus - it just cannot machine-check the answer.
 ## Tests
 
 ```bash
-python -m pytest tests -q     # 27 passed (the real-index smoke test skips until data/ is fetched)
+python -m pytest tests -q     # 37 passed, 1 skipped (the real-index smoke test skips until data/ is fetched)
 ```
