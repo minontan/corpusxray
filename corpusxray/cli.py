@@ -9,6 +9,7 @@ obsoletes chain for RFC N is compared with the RFC numbers the answer names.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import sys
 
@@ -20,8 +21,8 @@ from .rfcindex import load_index
 from .verify import verify_terminal
 
 
-def load_local_index():
-    fetch_index()
+def load_local_index(refresh=False):
+    fetch_index(refresh=refresh)
     path = os.path.join(DEFAULT_CACHE, "rfc-index.txt")
     return path, load_index(path)
 
@@ -48,6 +49,8 @@ def build_parser():
 
     chains = sub.add_parser("chains", help="print the obsoletes chain for one RFC")
     chains.add_argument("rfc", type=int)
+    chains.add_argument("--refresh", action="store_true",
+                        help="re-download the cached index (backfills the sha256 sidecar)")
 
     ask_p = sub.add_parser("ask", help="one long-context request over a corpus slice")
     ask_p.add_argument("question")
@@ -59,12 +62,14 @@ def build_parser():
     ask_p.add_argument("--model", default="subq-savant-latest")
     ask_p.add_argument("--max-tokens", type=int, default=None)
     ask_p.add_argument("--mock", action="store_true")
+    ask_p.add_argument("--refresh", action="store_true",
+                       help="re-download the cached corpus files (backfills the sha256 sidecars)")
     return parser
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    _, index = load_local_index()
+    _, index = load_local_index(refresh=args.refresh)
 
     if args.command == "chains":
         try:
@@ -95,7 +100,7 @@ def main(argv=None):
     if not numbers:
         print("no RFCs matched topic %r" % args.topic, file=sys.stderr)
         return 2
-    documents = build_corpus(numbers)
+    documents = build_corpus(numbers, refresh=args.refresh)
     tokens = sum(estimate_tokens(text) for _, text in documents)
 
     print(
@@ -103,6 +108,14 @@ def main(argv=None):
         % (len(documents), ", ".join(d for d, _ in documents[:6]) + (" ..." if len(documents) > 6 else ""), tokens),
         file=sys.stderr,
     )
+    # corpus identity: one digest over every document's sha256, so a run is
+    # reproducible from its log line alone.
+    manifest = "".join(
+        "%s:%s\n" % (doc_id, hashlib.sha256(text.encode("utf-8")).hexdigest())
+        for doc_id, text in documents
+    )
+    print("corpus sha256: %s" % hashlib.sha256(manifest.encode("utf-8")).hexdigest(),
+          file=sys.stderr)
 
     if args.mock:
         client = MockClient()
