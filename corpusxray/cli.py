@@ -13,6 +13,7 @@ import os
 import sys
 
 from .ask import ask
+from .chains import current_chain
 from .client import MockClient, SubqClient
 from .corpus import DEFAULT_CACHE, build_corpus, estimate_tokens, fetch_index
 from .rfcindex import load_index
@@ -25,14 +26,20 @@ def load_local_index():
     return path, load_index(path)
 
 
-def pick_by_topic(index, topic, limit):
-    chosen = []
-    for number in sorted(index):
-        if topic.lower() in index[number].title.lower():
-            chosen.append(number)
-            if len(chosen) >= limit:
-                break
-    return chosen
+def pick_by_topic(index, topic, limit, order="newest"):
+    """RFC numbers whose title mentions `topic`, `limit` of them.
+
+    ``order="newest"`` (the default) takes the most recent matches: a question
+    about the CURRENT state of a topic is not answered by the oldest documents
+    about it. ``order="oldest"`` keeps the historical slice. The result is
+    returned in ascending document order, and a non-positive limit selects
+    nothing (rather than everything, which is what a bare slice would do).
+    """
+    if limit <= 0:
+        return []
+    numbers = [n for n in sorted(index) if topic.lower() in index[n].title.lower()]
+    chosen = numbers[-limit:] if order == "newest" else numbers[:limit]
+    return sorted(chosen)
 
 
 def build_parser():
@@ -46,6 +53,8 @@ def build_parser():
     ask_p.add_argument("question")
     ask_p.add_argument("--topic", default=None, help="only RFCs whose title contains this")
     ask_p.add_argument("--docs", type=int, default=20)
+    ask_p.add_argument("--order", choices=("newest", "oldest"), default="newest",
+                       help="which matching RFCs to take when --topic is used (default: newest)")
     ask_p.add_argument("--check", type=int, default=None, help="RFC whose chain the answer must name")
     ask_p.add_argument("--model", default="subq-savant-latest")
     ask_p.add_argument("--max-tokens", type=int, default=None)
@@ -58,24 +67,31 @@ def main(argv=None):
     _, index = load_local_index()
 
     if args.command == "chains":
-        from .chains import current_chain
-
-        path, current = current_chain(index, args.rfc)
+        try:
+            path, current = current_chain(index, args.rfc)
+        except KeyError:
+            print("RFC%d is not in the index" % args.rfc, file=sys.stderr)
+            return 2
         print("RFC%d -> %s" % (args.rfc, " -> ".join("RFC%d" % n for n in path)))
         print("current: %s" % ", ".join("RFC%d" % n for n in current))
         return 0
 
-    numbers = pick_by_topic(index, args.topic, args.docs) if args.topic else sorted(index)[-args.docs:]
+    if args.topic:
+        numbers = pick_by_topic(index, args.topic, args.docs, args.order)
+    else:
+        # numbers[-0:] would be the WHOLE index, so an explicit 0 means "none".
+        numbers = sorted(index)[-args.docs:] if args.docs > 0 else []
     if args.check is not None:
         # the documents that decide a verified claim must be in the corpus,
         # otherwise the model is graded on material it never saw
-        from .chains import current_chain
-
-        path, current = current_chain(index, args.check)
-        for number in path + current:
-            if number not in numbers:
-                numbers.append(number)
-        print("check chain included: %s" % ", ".join("RFC%d" % n for n in path + current), file=sys.stderr)
+        try:
+            path, current = current_chain(index, args.check)
+        except KeyError:
+            print("RFC%d is not in the index; cannot check it" % args.check, file=sys.stderr)
+            return 2
+        chain = sorted(set(path + current))
+        numbers = sorted(set(numbers) | set(chain))
+        print("check chain included: %s" % ", ".join("RFC%d" % n for n in chain), file=sys.stderr)
     if not numbers:
         print("no RFCs matched topic %r" % args.topic, file=sys.stderr)
         return 2
@@ -90,6 +106,13 @@ def main(argv=None):
 
     if args.mock:
         client = MockClient()
+        # hand the mock the index-derived answer so the pipeline runs end to
+        # end with no key (plumbing smoke test only -- it proves nothing)
+        if args.check is not None:
+            _, current = current_chain(index, args.check)
+            client.rules = [
+                ("QUESTION", "CURRENT: " + ", ".join("RFC%d" % n for n in current))
+            ]
         model_name = "mock (not a model)"
     else:
         client = SubqClient(model=args.model)

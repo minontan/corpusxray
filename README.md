@@ -19,7 +19,9 @@ with a declared `CURRENT:` line.
 
 `--check N` derives the expected answer from the RFC index itself (following
 `obsoleted_by` transitively) and compares it with the model's declared
-`CURRENT:` line by **exact set equality**. A number that merely appears in the
+`CURRENT:` line by **exact set equality**. Every `CURRENT:` line in the answer
+is read and they must all agree: an answer that declares one set and then
+contradicts itself on a later line fails. A number that merely appears in the
 prose is not a claim, so an answer that lists every RFC number - or asserts the
 wrong RFC is current while mentioning the right one - fails.
 
@@ -37,10 +39,19 @@ the chain of the checked RFC, and the rerun (saved in `reports/ask_http.md`):
 ## Run it
 
 ```bash
+python -m pip install -e ".[test]"     # optional: needed for pytest
 python -m corpusxray.cli chains 7234
 python -m corpusxray.cli ask "What is the current normative specification of HTTP caching?" \
     --topic HTTP --docs 15 --check 7234
+python -m corpusxray.cli ask "..." --topic HTTP --docs 15 --order oldest   # historical slice
+python -m corpusxray.cli ask "..." --topic HTTP --docs 15 --check 7234 --mock
 ```
+
+`--topic` matches RFC titles; `--order newest` (the default) takes the most
+recent matches and `--order oldest` the earliest. The chain of the `--check`
+RFC is always added to the corpus, in numeric order. `--mock` runs the pipeline
+with no key, handing the mock the index-derived answer: it exercises the
+plumbing and can never prove anything about a model.
 
 `SUBQ_API_KEY` is read from the environment (or a `.env` file at the repo root);
 it is never
@@ -75,5 +86,5 @@ over the corpus - it just cannot machine-check the answer.
 ## Tests
 
 ```bash
-python -m pytest tests -q     # 20 passed
+python -m pytest tests -q     # 27 passed (the real-index smoke test skips until data/ is fetched)
 ```

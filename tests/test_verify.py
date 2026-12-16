@@ -56,6 +56,15 @@ class GateTests(unittest.TestCase):
         self.assertEqual(verify_module.parse_current("blah RFC 9\nCURRENT: RFC 3, RFC 4"), [3, 4])
         self.assertIsNone(verify_module.parse_current("RFC 3"))
 
+    def test_conflicting_current_lines_fail(self):
+        answer = "CURRENT: RFC 3\n\nOn reflection, ignore that:\nCURRENT: RFC 1"
+        verdict = verify_terminal(INDEX, 1, answer)
+        self.assertFalse(verdict["ok"])
+        self.assertIn("conflicting", verdict["reason"])
+
+    def test_repeated_agreeing_current_lines_pass(self):
+        self.assertTrue(verify_terminal(INDEX, 1, "CURRENT: RFC 3\nCURRENT: RFC 3")["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

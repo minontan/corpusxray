@@ -22,18 +22,30 @@ def extract_rfc_numbers(text):
 
 
 def parse_current(answer):
-    """The RFC numbers declared on the CURRENT: line, or None if absent."""
-    match = CURRENT_RE.search(answer or "")
-    if not match:
+    """The RFC numbers declared on the CURRENT: line(s), or None if absent.
+
+    Every CURRENT: line is read, not just the first one: an answer that declares
+    one set and then contradicts itself on a later line must not pass.
+    """
+    lines = current_lines(answer)
+    if not lines:
         return None
-    return sorted(set(extract_rfc_numbers(match.group(1))))
+    return sorted({number for line in lines for number in line})
+
+
+def current_lines(answer):
+    """The number set of every CURRENT: line, in the order they appear."""
+    return [
+        sorted(set(extract_rfc_numbers(match.group(1))))
+        for match in CURRENT_RE.finditer(answer or "")
+    ]
 
 
 def verify_terminal(index, start, answer):
     """Check an answer about `start` against the index-derived chain.
 
-    ok is True only when the CURRENT: line exists and its number set equals
-    the terminal (current) set exactly.
+    ok is True only when the CURRENT: line exists, every CURRENT: line agrees,
+    and its number set equals the terminal (current) set exactly.
     """
     try:
         path, current = current_chain(index, start)
@@ -49,21 +61,30 @@ def verify_terminal(index, start, answer):
             "stale_mentioned": [],
         }
     expected = sorted(set(current))
+    lines = current_lines(answer)
     declared = parse_current(answer)
     mentioned = extract_rfc_numbers(answer)
     if declared is None:
         reason = "no CURRENT: line"
+        ok = False
+    elif len({tuple(line) for line in lines}) > 1:
+        reason = "conflicting CURRENT: lines (%s)" % " / ".join(
+            ", ".join("RFC%d" % n for n in line) or "none" for line in lines
+        )
+        ok = False
     elif declared == expected:
         reason = "CURRENT: line matches the index"
+        ok = True
     else:
         reason = "CURRENT: line %s != index %s" % (declared, expected)
+        ok = False
     return {
         "start": start,
         "path": path,
         "expected_current": expected,
         "declared": declared,
         "mentioned": mentioned,
-        "ok": declared is not None and declared == expected,
+        "ok": ok,
         "reason": reason,
         "stale_mentioned": [n for n in mentioned if n not in expected and staleness(index, n)],
     }
